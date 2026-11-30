@@ -43,7 +43,10 @@ void main()
     uint countInLocalBin = tonemapping.histogram[localBinIndex];
     histogramWorkGroup[localBinIndex] = countInLocalBin * localBinIndex;
 
-    groupMemoryBarrier();
+    // execution + shared-memory barriers in the reduction: groupMemoryBarrier() alone does not
+    // synchronize invocations, so partial sums could be read before they were written
+    memoryBarrierShared();
+    barrier();
 
     // for the next frame
     tonemapping.histogram[localBinIndex] = 0;
@@ -56,7 +59,8 @@ void main()
             histogramWorkGroup[localBinIndex] += histogramWorkGroup[localBinIndex + cutoff];
         }
 
-        groupMemoryBarrier();
+        memoryBarrierShared();
+        barrier();
     }
 
     // only one invocation should write the result
