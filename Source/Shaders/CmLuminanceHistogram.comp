@@ -63,7 +63,10 @@ void main()
     const uint wgBinIndex = gl_LocalInvocationIndex;
     histogramWorkGroup[wgBinIndex] = 0;
 
-    groupMemoryBarrier();
+    // execution + shared-memory barrier: every bin must be zeroed before any invocation adds to it
+    // (groupMemoryBarrier() alone orders memory but does not synchronize the invocations)
+    memoryBarrierShared();
+    barrier();
 
 
     const ivec2 pix = ivec2(gl_GlobalInvocationID.x, gl_GlobalInvocationID.y);
@@ -76,7 +79,9 @@ void main()
         atomicAdd(histogramWorkGroup[colorBin], 1);
     }
 
-    groupMemoryBarrier();
+    // all invocations must have added their pixel before the work group's bins are flushed
+    memoryBarrierShared();
+    barrier();
 
 
     // add the results of each bin in the current work group to global histogram;
